@@ -1,75 +1,122 @@
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 local lp = Players.LocalPlayer
 
 local TOOL_NAMES = { "Sword", "Classic", "LinkedSword", "ClassicSword", "Classic Sword" }
 local HITBOX_SIZE = Vector3.new(8,8,8)
 local LOOP_DELAY = 0.15
-
 getgenv().AUTO_SWORD_RUNNING = false
+getgenv().SPIN_RUNNING = false
+getgenv().SPIN_SPEED = 30
 
 -- GUI
 local gui = Instance.new("ScreenGui")
 gui.Name = "AutoSwordGUI"
-pcall(function()
-    if syn and syn.protect_gui then syn.protect_gui(gui) end
-end)
+pcall(function() if syn and syn.protect_gui then syn.protect_gui(gui) end end)
 gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(220, 120)
-frame.Position = UDim2.new(0, 40, 0, 100)
+frame.Size = UDim2.fromOffset(220, 220)
+frame.Position = UDim2.new(0, 40, 0, 250)
 frame.BackgroundColor3 = Color3.fromRGB(38, 41, 46)
 frame.BorderSizePixel = 0
 frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0,12)
+Instance.new("UIStroke", frame).Color = Color3.fromRGB(85,89,95)
 
-local corner = Instance.new("UICorner", frame)
-corner.CornerRadius = UDim.new(0,12)
-local stroke = Instance.new("UIStroke", frame)
-stroke.Thickness = 1
-stroke.Color = Color3.fromRGB(85, 89, 95)
-
+-- Title
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -20, 0, 28)
 title.Position = UDim2.new(0, 10, 0, 8)
 title.BackgroundTransparency = 1
-title.Text = "Auto Sword [V1.1]"
+title.Text = "Auto Sword [V1.2]"
 title.TextColor3 = Color3.fromRGB(230,230,235)
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.GothamBold
-title.TextSize = 18
+title.TextSize = 16
+title.TextScaled = false
 title.Parent = frame
 
+-- Status label
 local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1, -20, 0, 20)
+status.Size = UDim2.new(1, -20, 0, 18)
 status.Position = UDim2.new(0, 10, 0, 40)
 status.BackgroundTransparency = 1
 status.Text = "Status: STOP"
 status.TextColor3 = Color3.fromRGB(180,180,185)
 status.Font = Enum.Font.Gotham
 status.TextSize = 14
+status.TextScaled = false
 status.Parent = frame
 
-local startBtn = Instance.new("TextButton")
-startBtn.Size = UDim2.new(0.5, -15, 0, 36)
-startBtn.Position = UDim2.new(0, 10, 0, 70)
-startBtn.Text = "START"
-startBtn.BackgroundColor3 = Color3.fromRGB(64, 68, 75)
-startBtn.TextColor3 = Color3.fromRGB(240,240,245)
-startBtn.Font = Enum.Font.GothamSemibold
-startBtn.TextSize = 16
-startBtn.AutoButtonColor = false
-startBtn.Parent = frame
-Instance.new("UICorner", startBtn).CornerRadius = UDim.new(0,10)
+-- Buttons
+local function makeButton(text, posX, posY)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.5, -15, 0, 30)
+    btn.Position = UDim2.new(posX, 10, 0, posY)
+    btn.Text = text
+    btn.BackgroundColor3 = Color3.fromRGB(64,68,75)
+    btn.TextColor3 = Color3.fromRGB(240,240,245)
+    btn.Font = Enum.Font.GothamSemibold
+    btn.TextSize = 14
+    btn.TextScaled = false
+    btn.AutoButtonColor = false
+    btn.Parent = frame
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0,10)
+    return btn
+end
 
-local stopBtn = startBtn:Clone()
-stopBtn.Position = UDim2.new(0.5, 5, 0, 70)
-stopBtn.Text = "STOP"
-stopBtn.Parent = frame
+local startBtn = makeButton("START", 0, 70)
+local stopBtn = makeButton("STOP", 0.5, 70)
+
+-- Spin section
+local spinLabel = Instance.new("TextLabel")
+spinLabel.Size = UDim2.new(1, -20, 0, 18)
+spinLabel.Position = UDim2.new(0, 10, 0, 115)
+spinLabel.BackgroundTransparency = 1
+spinLabel.Text = "Spin Status: STOP"
+spinLabel.TextColor3 = Color3.fromRGB(180,180,185)
+spinLabel.Font = Enum.Font.GothamBold
+spinLabel.TextSize = 14
+spinLabel.TextScaled = false
+spinLabel.TextXAlignment = Enum.TextXAlignment.Center
+spinLabel.Parent = frame
+
+local spinSpeedBox = Instance.new("TextBox")
+spinSpeedBox.Size = UDim2.new(0, 100, 0, 24)
+spinSpeedBox.Position = UDim2.new(0.5, -50, 0, 140)
+spinSpeedBox.BackgroundColor3 = Color3.fromRGB(64, 68, 75)
+spinSpeedBox.TextColor3 = Color3.fromRGB(240,240,245)
+spinSpeedBox.Font = Enum.Font.Gotham
+spinSpeedBox.PlaceholderText = "Spin Speed"
+spinSpeedBox.Text = tostring(getgenv().SPIN_SPEED)
+spinSpeedBox.ClearTextOnFocus = false
+spinSpeedBox.TextSize = 14
+spinSpeedBox.TextScaled = false
+spinSpeedBox.Parent = frame
+Instance.new("UICorner", spinSpeedBox).CornerRadius = UDim.new(0,6)
+
+local spinStartBtn = Instance.new("TextButton")
+spinStartBtn.Size = UDim2.new(0.4, 0, 0, 24)
+spinStartBtn.Position = UDim2.new(0.5, -85, 0, 180)
+spinStartBtn.Text = "START"
+spinStartBtn.BackgroundColor3 = Color3.fromRGB(64, 68, 75)
+spinStartBtn.TextColor3 = Color3.fromRGB(240,240,245)
+spinStartBtn.Font = Enum.Font.GothamSemibold
+spinStartBtn.TextSize = 14
+spinStartBtn.TextScaled = false
+spinStartBtn.Parent = frame
+Instance.new("UICorner", spinStartBtn).CornerRadius = UDim.new(0,6)
+
+local spinStopBtn = spinStartBtn:Clone()
+spinStopBtn.Position = UDim2.new(0.5, 5, 0, 180)
+spinStopBtn.Text = "STOP"
+spinStopBtn.Parent = frame
 
 -- Dragging
 do
-    local dragging, dragInput, startPos, startInputPos
+    local dragging, startPos, startInputPos
     frame.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 then
             dragging = true
@@ -91,18 +138,9 @@ do
 end
 
 -- Core functions
-local function getChar()
-    return lp.Character or lp.CharacterAdded:Wait()
-end
-
-local function getHumanoid(char)
-    return char:FindFirstChildOfClass("Humanoid")
-end
-
-local function getHRP(char)
-    return char:FindFirstChild("HumanoidRootPart")
-end
-
+local function getChar() return lp.Character or lp.CharacterAdded:Wait() end
+local function getHumanoid(char) return char:FindFirstChildOfClass("Humanoid") end
+local function getHRP(char) return char:FindFirstChild("HumanoidRootPart") end
 local function hasHealth(plr)
     local c = plr.Character
     local h = c and getHumanoid(c)
@@ -114,50 +152,36 @@ local function getSword()
     for _,name in ipairs(TOOL_NAMES) do
         local t = lp.Backpack:FindFirstChild(name) or char:FindFirstChild(name)
         if t and t:IsA("Tool") and t:FindFirstChild("Handle") then
-            if t.Parent ~= char then
-                local hum = getHumanoid(char)
-                if hum then hum:EquipTool(t) task.wait(0.05) end
-            end
+            if t.Parent ~= char then getHumanoid(char):EquipTool(t) task.wait(0.05) end
             return t
         end
-    end
-    local t = char:FindFirstChildOfClass("Tool") or lp.Backpack:FindFirstChildOfClass("Tool")
-    if t and t:FindFirstChild("Handle") then
-        if t.Parent ~= char then
-            local hum = getHumanoid(char)
-            if hum then hum:EquipTool(t) task.wait(0.05) end
-        end
-        return t
     end
 end
 
 local function inflateHandle(tool)
     local handle = tool and tool:FindFirstChild("Handle")
-    if not handle then return end
-    pcall(function()
-        handle.Massless = true
-        handle.CanCollide = false
-        handle.Size = HITBOX_SIZE
-    end)
+    if handle then
+        pcall(function()
+            handle.Massless = true
+            handle.CanCollide = false
+            handle.Size = HITBOX_SIZE
+        end)
+    end
 end
 
 local function randomTarget()
     local list = {}
     for _,p in ipairs(Players:GetPlayers()) do
         if p ~= lp and hasHealth(p) then
-            local char = p.Character
-            if char and getHRP(char) and not char:FindFirstChildOfClass("ForceField") then
-                table.insert(list, p)
-            end
+            local c = p.Character
+            if c and getHRP(c) and not c:FindFirstChildOfClass("ForceField") then table.insert(list,p) end
         end
     end
-    if #list == 0 then return nil end
-    return list[math.random(1,#list)]
+    return #list > 0 and list[math.random(1,#list)] or nil
 end
 
-
-local function tpNearTarget(myHRP, tHRP)
-    local offset = CFrame.new(0, 0, 2 + math.random())
+local function tpNearTarget(myHRP,tHRP)
+    local offset = CFrame.new(0,0,2+math.random())
     myHRP.CFrame = tHRP.CFrame * offset
 end
 
@@ -166,41 +190,46 @@ local function attackLoop()
     local myHRP = getHRP(char)
     local hum = getHumanoid(char)
     if not myHRP or not hum then return end
-
     while getgenv().AUTO_SWORD_RUNNING do
         local target = randomTarget()
         if target then
             local tChar = target.Character
             local tHRP = getHRP(tChar)
             local tHum = getHumanoid(tChar)
-            if tHRP and tHum and tHum.Health > 0 then
+            if tHRP and tHum and tHum.Health>0 then
                 local sword = getSword()
                 if sword then
                     inflateHandle(sword)
-                    tpNearTarget(myHRP, tHRP)
+                    tpNearTarget(myHRP,tHRP)
                     sword:Activate()
-                end
-                local timer = 0
-                while getgenv().AUTO_SWORD_RUNNING and tHum.Parent and tHum.Health > 0 and timer < 10 do
-                    local sword = getSword()
-                    if sword then
-                        tpNearTarget(myHRP, tHRP)
-                        sword:Activate()
-                    end
-                    task.wait(LOOP_DELAY)
-                    timer = timer + LOOP_DELAY
                 end
             end
         end
-        task.wait(0.1)
+        task.wait(LOOP_DELAY)
     end
 end
 
+-- Spin rotation
+local spinConnection
+local function startSpin()
+    local char = getChar()
+    local hrp = getHRP(char)
+    if not hrp then return end
+    spinConnection = RunService.RenderStepped:Connect(function(dt)
+        hrp.CFrame = hrp.CFrame * CFrame.Angles(0, math.rad(getgenv().SPIN_SPEED), 0)
+    end)
+end
+
+local function stopSpin()
+    if spinConnection then spinConnection:Disconnect() spinConnection=nil end
+end
+
+-- Buttons
 startBtn.MouseButton1Click:Connect(function()
     if getgenv().AUTO_SWORD_RUNNING then return end
     getgenv().AUTO_SWORD_RUNNING = true
     status.Text = "Status: RUNNING"
-    status.TextColor3 = Color3.fromRGB(90, 200, 90)
+    status.TextColor3 = Color3.fromRGB(90,200,90)
     task.spawn(attackLoop)
 end)
 
@@ -208,4 +237,24 @@ stopBtn.MouseButton1Click:Connect(function()
     getgenv().AUTO_SWORD_RUNNING = false
     status.Text = "Status: STOP"
     status.TextColor3 = Color3.fromRGB(180,180,185)
+end)
+
+spinStartBtn.MouseButton1Click:Connect(function()
+    if getgenv().SPIN_RUNNING then return end
+    getgenv().SPIN_RUNNING = true
+    spinLabel.Text = "Spin Status: RUNNING"
+    spinLabel.TextColor3 = Color3.fromRGB(90,200,90)
+    startSpin()
+end)
+
+spinStopBtn.MouseButton1Click:Connect(function()
+    getgenv().SPIN_RUNNING = false
+    spinLabel.Text = "Spin Status: STOP"
+    spinLabel.TextColor3 = Color3.fromRGB(180,180,185)
+    stopSpin()
+end)
+
+spinSpeedBox.FocusLost:Connect(function(enter)
+    local val = tonumber(spinSpeedBox.Text)
+    if val and val>0 then getgenv().SPIN_SPEED=val else spinSpeedBox.Text=tostring(getgenv().SPIN_SPEED) end
 end)
