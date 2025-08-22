@@ -1,0 +1,211 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local lp = Players.LocalPlayer
+
+local TOOL_NAMES = { "Sword", "Classic", "LinkedSword", "ClassicSword", "Classic Sword" }
+local HITBOX_SIZE = Vector3.new(8,8,8)
+local LOOP_DELAY = 0.15
+
+getgenv().AUTO_SWORD_RUNNING = false
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "AutoSwordGUI"
+pcall(function()
+    if syn and syn.protect_gui then syn.protect_gui(gui) end
+end)
+gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(220, 120)
+frame.Position = UDim2.new(0, 40, 0, 100)
+frame.BackgroundColor3 = Color3.fromRGB(38, 41, 46)
+frame.BorderSizePixel = 0
+frame.Parent = gui
+
+local corner = Instance.new("UICorner", frame)
+corner.CornerRadius = UDim.new(0,12)
+local stroke = Instance.new("UIStroke", frame)
+stroke.Thickness = 1
+stroke.Color = Color3.fromRGB(85, 89, 95)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -20, 0, 28)
+title.Position = UDim2.new(0, 10, 0, 8)
+title.BackgroundTransparency = 1
+title.Text = "Auto Sword [V1.1]"
+title.TextColor3 = Color3.fromRGB(230,230,235)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.Parent = frame
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 20)
+status.Position = UDim2.new(0, 10, 0, 40)
+status.BackgroundTransparency = 1
+status.Text = "Status: STOP"
+status.TextColor3 = Color3.fromRGB(180,180,185)
+status.Font = Enum.Font.Gotham
+status.TextSize = 14
+status.Parent = frame
+
+local startBtn = Instance.new("TextButton")
+startBtn.Size = UDim2.new(0.5, -15, 0, 36)
+startBtn.Position = UDim2.new(0, 10, 0, 70)
+startBtn.Text = "START"
+startBtn.BackgroundColor3 = Color3.fromRGB(64, 68, 75)
+startBtn.TextColor3 = Color3.fromRGB(240,240,245)
+startBtn.Font = Enum.Font.GothamSemibold
+startBtn.TextSize = 16
+startBtn.AutoButtonColor = false
+startBtn.Parent = frame
+Instance.new("UICorner", startBtn).CornerRadius = UDim.new(0,10)
+
+local stopBtn = startBtn:Clone()
+stopBtn.Position = UDim2.new(0.5, 5, 0, 70)
+stopBtn.Text = "STOP"
+stopBtn.Parent = frame
+
+-- Dragging
+do
+    local dragging, dragInput, startPos, startInputPos
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            startPos = frame.Position
+            startInputPos = input.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - startInputPos
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+-- Core functions
+local function getChar()
+    return lp.Character or lp.CharacterAdded:Wait()
+end
+
+local function getHumanoid(char)
+    return char:FindFirstChildOfClass("Humanoid")
+end
+
+local function getHRP(char)
+    return char:FindFirstChild("HumanoidRootPart")
+end
+
+local function hasHealth(plr)
+    local c = plr.Character
+    local h = c and getHumanoid(c)
+    return h and h.Health > 0
+end
+
+local function getSword()
+    local char = getChar()
+    for _,name in ipairs(TOOL_NAMES) do
+        local t = lp.Backpack:FindFirstChild(name) or char:FindFirstChild(name)
+        if t and t:IsA("Tool") and t:FindFirstChild("Handle") then
+            if t.Parent ~= char then
+                local hum = getHumanoid(char)
+                if hum then hum:EquipTool(t) task.wait(0.05) end
+            end
+            return t
+        end
+    end
+    local t = char:FindFirstChildOfClass("Tool") or lp.Backpack:FindFirstChildOfClass("Tool")
+    if t and t:FindFirstChild("Handle") then
+        if t.Parent ~= char then
+            local hum = getHumanoid(char)
+            if hum then hum:EquipTool(t) task.wait(0.05) end
+        end
+        return t
+    end
+end
+
+local function inflateHandle(tool)
+    local handle = tool and tool:FindFirstChild("Handle")
+    if not handle then return end
+    pcall(function()
+        handle.Massless = true
+        handle.CanCollide = false
+        handle.Size = HITBOX_SIZE
+    end)
+end
+
+local function randomTarget()
+    local list = {}
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p ~= lp and hasHealth(p) then
+            local char = p.Character
+            if char and getHRP(char) and not char:FindFirstChildOfClass("ForceField") then
+                table.insert(list, p)
+            end
+        end
+    end
+    if #list == 0 then return nil end
+    return list[math.random(1,#list)]
+end
+
+
+local function tpNearTarget(myHRP, tHRP)
+    local offset = CFrame.new(0, 0, 2 + math.random())
+    myHRP.CFrame = tHRP.CFrame * offset
+end
+
+local function attackLoop()
+    local char = getChar()
+    local myHRP = getHRP(char)
+    local hum = getHumanoid(char)
+    if not myHRP or not hum then return end
+
+    while getgenv().AUTO_SWORD_RUNNING do
+        local target = randomTarget()
+        if target then
+            local tChar = target.Character
+            local tHRP = getHRP(tChar)
+            local tHum = getHumanoid(tChar)
+            if tHRP and tHum and tHum.Health > 0 then
+                local sword = getSword()
+                if sword then
+                    inflateHandle(sword)
+                    tpNearTarget(myHRP, tHRP)
+                    sword:Activate()
+                end
+                local timer = 0
+                while getgenv().AUTO_SWORD_RUNNING and tHum.Parent and tHum.Health > 0 and timer < 10 do
+                    local sword = getSword()
+                    if sword then
+                        tpNearTarget(myHRP, tHRP)
+                        sword:Activate()
+                    end
+                    task.wait(LOOP_DELAY)
+                    timer = timer + LOOP_DELAY
+                end
+            end
+        end
+        task.wait(0.1)
+    end
+end
+
+startBtn.MouseButton1Click:Connect(function()
+    if getgenv().AUTO_SWORD_RUNNING then return end
+    getgenv().AUTO_SWORD_RUNNING = true
+    status.Text = "Status: RUNNING"
+    status.TextColor3 = Color3.fromRGB(90, 200, 90)
+    task.spawn(attackLoop)
+end)
+
+stopBtn.MouseButton1Click:Connect(function()
+    getgenv().AUTO_SWORD_RUNNING = false
+    status.Text = "Status: STOP"
+    status.TextColor3 = Color3.fromRGB(180,180,185)
+end)
